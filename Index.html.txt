@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SwipeMate Full App</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body { font-family:'Segoe UI', sans-serif; margin:0; background:linear-gradient(135deg,#f5f7fa,#c3cfe2); overflow-x:hidden; }
+header { position:fixed; top:0; left:0; right:0; background:#ff6b6b; color:white; padding:12px 20px; z-index:1000; display:flex; justify-content:space-between; align-items:center; box-shadow:0 4px 10px rgba(0,0,0,0.2); }
+header h1 { margin:0; font-size:20px; }
+nav a { color:white; margin-left:16px; text-decoration:none; font-weight:bold; cursor:pointer; }
+.container { max-width:400px; margin:100px auto 40px; position:relative; height:auto; }
+.hidden { display:none; }
+
+/* Cards */
+.card { width:100%; height:450px; border-radius:20px; background:#fff; position:absolute; top:0; left:0; box-shadow:0 12px 30px rgba(0,0,0,0.25); overflow:hidden; display:flex; flex-direction:column; transition: transform 0.3s ease, opacity 0.3s ease; cursor:pointer; user-select:none; }
+.card img { width:100%; height:60%; object-fit:cover; }
+.card .info { padding:12px; flex:1; display:flex; flex-direction:column; justify-content:flex-end; }
+.card .info h3 { margin:0; font-size:18px; }
+.card .info p { margin-top:6px; color:#555; font-size:14px; }
+.like { transform:translateX(500px) rotate(30deg); opacity:0; }
+.pass { transform:translateX(-500px) rotate(-30deg); opacity:0; }
+
+/* Buttons */
+button { margin-top:10px; width:48%; padding:10px; border:none; border-radius:8px; font-size:16px; cursor:pointer; }
+#likeBtn { background:#ff6b6b; color:white; }
+#passBtn { background:#aaa; color:white; }
+
+input, form { width:100%; margin-bottom:10px; padding:10px; border-radius:8px; border:1px solid #ccc; font-size:14px; }
+
+.center { text-align:center; }
+
+/* Match animation */
+#matchAnim { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%) scale(0); background:rgba(255,255,255,0.9); padding:40px; border-radius:50%; text-align:center; font-size:30px; color:#ff6b6b; z-index:2000; transition:transform 0.5s ease; pointer-events:none; }
+#matchAnim.show { transform:translate(-50%,-50%) scale(1); }
+
+/* Profile photo preview */
+#profilePhoto { width:120px; height:120px; border-radius:50%; object-fit:cover; margin-bottom:10px; display:block; margin-left:auto; margin-right:auto; }
+</style>
+</head>
+<body>
+
+<header>
+<h1>SwipeMate</h1>
+<nav id="menu" class="hidden">
+<a onclick="showPage('home')">Home</a>
+<a onclick="showPage('profile')">Profile</a>
+<a onclick="showPage('messages')">Messages</a>
+<a onclick="showPage('swap')">Swipe</a>
+<a onclick="logout()">Logout</a>
+</nav>
+</header>
+
+<div id="matchAnim">💖 MATCH! 💖</div>
+
+<!-- LOGIN -->
+<div id="login" class="container">
+<h2 class="center">Login</h2>
+<form onsubmit="login(event)">
+<input id="email" type="email" placeholder="Email" required>
+<input id="password" type="password" placeholder="Password" required>
+<button type="submit">Login</button>
+</form>
+<p class="center">Demo: test@test.com / 1234</p>
+</div>
+
+<!-- HOME -->
+<div id="home" class="container hidden">
+<h2 class="center">Suggested Matches</h2>
+<ul id="feed"></ul>
+</div>
+
+<!-- PROFILE -->
+<div id="profile" class="container hidden">
+<h2 class="center">My Profile</h2>
+<img id="profilePhoto" src="" alt="Profile Photo">
+<form id="profileForm" onsubmit="saveProfile(event)">
+<input id="editName" type="text" placeholder="Name" required>
+<input id="editAge" type="number" placeholder="Age" required>
+<input id="editBio" type="text" placeholder="Bio" required>
+<input id="editPhoto" type="file" accept="image/*">
+<button type="submit">Save Profile</button>
+</form>
+</div>
+
+<!-- MESSAGES -->
+<div id="messages" class="container hidden">
+<h2 class="center">Messages</h2>
+<div id="chat" style="height:250px; overflow-y:auto; border:1px solid #ccc; padding:8px; border-radius:8px; background:#fafafa;"></div>
+<form onsubmit="sendMessage(event)">
+<input id="msg" placeholder="Type a message">
+<button type="submit">Send</button>
+</form>
+</div>
+
+<!-- SWAP -->
+<div id="swap" class="container hidden center">
+<div id="cardsContainer" style="position:relative; height:450px;"></div>
+<div style="display:flex; justify-content:space-between; margin-top:10px;">
+<button id="passBtn" onclick="pass()">Pass ❌</button>
+<button id="likeBtn" onclick="like()">Like ❤️</button>
+</div>
+</div>
+
+<script>
+// --- Demo Data ---
+const demoUser = { email:"test@test.com", password:"1234", name:"John Doe", age:28, bio:"Loves coding & travel.", photo: "" };
+const profiles = [
+{name:"Maya", age:26, bio:"Coffee & hikes", photo:"https://picsum.photos/id/237/400/300"},
+{name:"Arjun", age:31, bio:"Engineer who cooks", photo:"https://picsum.photos/id/1027/400/300"},
+{name:"Sophia", age:24, bio:"Artist & film fan", photo:"https://picsum.photos/id/1005/400/300"},
+];
+
+// --- Login / Logout ---
+function login(e){
+e.preventDefault();
+const email = document.getElementById("email").value;
+const password = document.getElementById("password").value;
+if(email===demoUser.email && password===demoUser.password){
+if(!localStorage.getItem("user")) localStorage.setItem("user", JSON.stringify(demoUser));
+document.getElementById("menu").classList.remove("hidden");
+showPage("home");
+} else { alert("Invalid credentials"); }
+}
+function logout(){
+localStorage.removeItem("user");
+document.getElementById("menu").classList.add("hidden");
+showPage("login");
+}
+
+// --- Page Navigation ---
+function showPage(id){
+document.querySelectorAll(".container").forEach(div=>div.classList.add("hidden"));
+document.getElementById(id).classList.remove("hidden");
+if(id==="home") loadFeed();
+if(id==="profile") loadProfile();
+if(id==="messages") loadMessages();
+if(id==="swap") setupSwap();
+}
+
+// --- Feed / Profile / Messages ---
+function loadFeed(){
+const list=document.getElementById("feed");
+list.innerHTML="";
+const user = JSON.parse(localStorage.getItem("user"));
+const allProfiles = [user, ...profiles];
+allProfiles.forEach(p=>{
+const li=document.createElement("li");
+li.innerHTML=`<img src="${p.photo || 'https://via.placeholder.com/50'}" style="width:50px;height:50px;border-radius:50%;vertical-align:middle;margin-right:10px;"> ${p.name}, ${p.age} — ${p.bio}`;
+list.appendChild(li);
+});
+}
+
+function loadProfile(){
+const user = JSON.parse(localStorage.getItem("user"));
+document.getElementById("editName").value = user.name;
+document.getElementById("editAge").value = user.age;
+document.getElementById("editBio").value = user.bio;
+document.getElementById("profilePhoto").src = user.photo || "https://via.placeholder.com/120";
+}
+
+function saveProfile(e){
+e.preventDefault();
+const name = document.getElementById("editName").value;
+const age = document.getElementById("editAge").value;
+const bio = document.getElementById("editBio").value;
+const photoInput = document.getElementById("editPhoto");
+
+const reader = new FileReader();
+reader.onload = function(){
+const photoData = reader.result;
+const updatedUser = { ...JSON.parse(localStorage.getItem("user")), name, age, bio, photo: photoData };
+localStorage.setItem("user", JSON.stringify(updatedUser));
+loadProfile();
+alert("Profile updated!");
+};
+
+if(photoInput.files.length > 0){
+reader.readAsDataURL(photoInput.files[0]);
+} else {
+const updatedUser = { ...JSON.parse(localStorage.getItem("user")), name, age, bio };
+localStorage.setItem("user", JSON.stringify(updatedUser));
+loadProfile();
+alert("Profile updated!");
+}
+}
+
+// --- Messages ---
+function sendMessage(e){
+e.preventDefault();
+const input=document.getElementById("msg");
+if(!input.value) return;
+let messages=JSON.parse(localStorage.getItem("messages")||"[]");
+messages.push({from:"You", text:input.value});
+localStorage.setItem("messages", JSON.stringify(messages));
+input.value=""; loadMessages();
+}
+function loadMessages(){
+const box=document.getElementById("chat");
+box.innerHTML="";
+let messages=JSON.parse(localStorage.getItem("messages")||"[]");
+messages.forEach(m=>{
+const p=document.createElement("p");
+p.innerHTML=`<strong>${m.from}:</strong> ${m.text}`;
+box.appendChild(p);
+});
+}
+
+// --- Swipe Cards ---
+let cards = [];
+function setupSwap(){
+const container=document.getElementById("cardsContainer");
+container.innerHTML="";
+cards=[];
+
+const user = JSON.parse(localStorage.getItem("user"));
+const allProfiles = [user, ...profiles];
+
+allProfiles.slice().reverse().forEach((p,index)=>{
+const card=document.createElement("div");
+card.className="card";
+card.innerHTML=`<img src="${p.photo || 'https://via.placeholder.com/400x300'}"><div class="info"><h3>${p.name}, ${p.age}</h3><p>${p.bio}</p></div>`;
+container.appendChild(card);
+cards.push(card);
+
+let offsetX=0, offsetY=0, startX=0, startY=0, isDragging=false;
+
+card.addEventListener("mousedown", dragStart);
+card.addEventListener("touchstart", dragStart);
+
+function dragStart(e){
+isDragging=true;
+startX=e.type==="mousedown"?e.clientX:e.touches[0].clientX;
+startY=e.type==="mousedown"?e.clientY:e.touches[0].clientY;
+card.style.transition="none";
+document.addEventListener("mousemove", dragMove);
+document.addEventListener("mouseup", dragEnd);
+document.addEventListener("touchmove", dragMove);
+document.addEventListener("touchend", dragEnd);
+}
+
+function dragMove(e){
+if(!isDragging) return;
+let x=e.type==="mousemove"?e.clientX:e.touches[0].clientX;
+let y=e.type==="mousemove"?e.clientY:e.touches[0].clientY;
+offsetX=x-startX;
+offsetY=y-startY;
+card.style.transform=`translate(${offsetX}px,${offsetY}px) rotate(${offsetX*0.1}deg)`;
+}
+
+function dragEnd(){
+isDragging=false;
+document.removeEventListener("mousemove", dragMove);
+document.removeEventListener("mouseup", dragEnd);
+document.removeEventListener("touchmove", dragMove);
+document.removeEventListener("touchend", dragEnd);
+if(offsetX>100){ card.classList.add("like"); showMatch(); removeCard(card); }
+else if(offsetX<-100){ card.classList.add("pass"); removeCard(card); }
+else { card.style.transition="transform 0.3s"; card.style.transform="translate(0px,0px) rotate(0deg)"; }
+}
+
+function removeCard(card){
+setTimeout(()=>{ card.remove(); cards.pop(); },300);
+}
+});
+}
+
+function like(){ if(cards.length===0) return; cards[cards.length-1].classList.add("like"); showMatch(); setTimeout(()=>cards.pop().remove(),300);}
+function pass(){ if(cards.length===0) return; cards[cards.length-1].classList.add("pass"); setTimeout(()=>cards.pop().remove(),300);}
+
+// --- Match Animation ---
+function showMatch(){
+const anim=document.getElementById("matchAnim");
+anim.classList.add("show");
+setTimeout(()=>{ anim.classList.remove("show"); },1000);
+}
+
+// --- Auto-login ---
+if(localStorage.getItem("user")){
+document.getElementById("menu").classList.remove("hidden");
+showPage("home");
+} else { showPage("login"); }
+
+</script>
+</body>
+</html>
